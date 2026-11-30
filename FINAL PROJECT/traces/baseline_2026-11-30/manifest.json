@@ -1,0 +1,43 @@
+{
+  "started_utc": "2026-11-30T16:44:07.117301+00:00",
+  "harness": "native Hermes CLI",
+  "model": "bae554-water:4b",
+  "model_digest": "07fd058e8a6603077a71f360223723634493a603f9d24c4d2a8bffe21fa10cc8",
+  "model_parameters": "presence_penalty               1.5\ntemperature                    0.7\ntop_k                          20\ntop_p                          0.95\nnum_ctx                        64000",
+  "model_details": {
+    "parent_model": "qwen3.5:4b",
+    "format": "gguf",
+    "family": "qwen35",
+    "families": [
+      "qwen35"
+    ],
+    "parameter_size": "4.2B",
+    "quantization_level": "Q4_K_M",
+    "runner": "llamacpp"
+  },
+  "reasoning": "none",
+  "temperature": 0.7,
+  "seed": null,
+  "repeats": 3,
+  "planned_runs": 39,
+  "max_turns": 6,
+  "profile": "water-quality",
+  "source_sha256": {
+    "skill/SKILL.md": "6fae1007b556fb6fa9085a9324b3b6e76535dcbd020f01eb22ce95236fbce8ae",
+    "skill/references/protocol.md": "80520bf90b619308ef5a16767be83390d4e4d163cce9088ca861356a50e9941b",
+    "skill/scripts/check_water.py": "3d67e4af1cf9032384b63d86fea4441791784eb6058a6a4e10168c44f5a16ee7",
+    "tools/hermes_plugin/__init__.py": "66cb5d477c0e04a0bc51c7824a7880407869daa6d1b58eef37235671fe7f3c13",
+    "tools/hermes_plugin/plugin.yaml": "925937396cd80059cd5621fd0b40d4afa6311197dea1283d496697fbb983fae4",
+    "config/hermes-config.yaml": "1309986b0db58b9e8512cbd5c1045a337ea2e9f459cc51068559527b4fc1f369",
+    "config/Modelfile": "81daa40f188ec0d5adbcd54eac89448f480fc7cb71b77353dd324a9d70313f5a",
+    "eval/cases.json": "6ea4bc5c605a9e4540738845cfe4992a4800b4b14946b96e6b7e05484ad1042e",
+    "eval/checks.py": "139ecc1f66f36f20cdb2f3568d96289f492670213b542e22b497195f36946410",
+    "eval/test_checks.py": "d1a3571e5f0eeaa86900153fde1de21213ca3a7250cb5081efe769e5445cd4fa",
+    "eval/run_eval.py": "5e56d173a93da935d9e6631547f6d20efad2231e7bc1d7ae7b33c9237fe0d2fd"
+  },
+  "hermes_version": "Hermes Agent v0.23.5 \u00b7 stable\nInstall directory: C:\\Program Files\\WindowsApps\\NousResearchInc.HermesAgent_2026.7946.591.0_arm64__sznbd6dv1j3v4\\app\\resources\\agent-payload\\hermes-agent\nInstall method: unknown\nPython: 3.14.9\nOpenAI SDK: 2.54.0\n",
+  "status": "running",
+  "completed_runs": 12,
+  "last_completed": "E02_r1",
+  "updated_utc": "2026-11-30T17:02:55.367822+00:00"
+}

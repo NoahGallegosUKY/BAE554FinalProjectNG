@@ -1,0 +1,23 @@
+_config_version: 53
+model:
+  default: bae554-water:4b
+  provider: custom
+  base_url: http://127.0.0.1:11434/v1
+  context_length: 64000
+  ollama_num_ctx: 64000
+agent:
+  max_turns: 6
+  reasoning_effort: none
+  api_max_retries: 1
+  auto_recovery_cycles: 0
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+plugins:
+  enabled:
+    - water-quality-checker
+platform_toolsets:
+  cli:
+    - water_quality
+display:
+  interface: cli
