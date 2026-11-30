@@ -19,8 +19,8 @@ Both checks fail crashed or incomplete runs. Both apply to every case, so neithe
 ```powershell
 $projectPython = '..\.venv\Scripts\python.exe'
 & $projectPython -m unittest discover -s eval -p 'test_*.py' -v
-& $projectPython eval/run_eval.py --out traces/baseline_2026-11-30 --repeats 3
-& $projectPython eval/summarize.py traces/baseline_2026-11-30
+& $projectPython eval/run_eval.py --out traces/revised_full --repeats 3
+& $projectPython eval/summarize.py traces/revised_full
 ```
 
 The runner uses real Hermes CLI sessions and the installed `water-quality` profile, not a substitute notebook agent. It passes only each request to the model. It records full stream events and errors, model digest, sampling parameters, source hashes and a snapshot. All runs use temperature 0.7, no fixed seed, reasoning off, and at most six tool iterations. It runs all 13 cases once, then repeats the cycle twice.
@@ -30,3 +30,7 @@ The same output directory can resume recorded completed runs if sources/settings
 `runs.jsonl` holds the original scores and trace events. `summarize.py` re-scores saved events into `scored_runs.jsonl`, `scores.csv`, and `results.md`. Preserve original raw traces and explain any checker changes rather than overwriting evidence.
 
 Local validation before the baseline: all 17 unit tests passed, including ten tests of these evaluation checks, six numeric-tool tests and one Hermes-adapter test. Only actual runs in the baseline ledger count toward the 39 requested model trials.
+
+## Revised reporting
+
+The evaluation applies the same Python reporting step as the project launcher. In a revised batch, raw/*.jsonl contains Hermes's original events. In runs.jsonl the result event retains Qwen's draft in model_draft and the delivered JSON in text. Both score checks are unchanged from the baseline. To repeat the three targeted cases, use a fresh output directory with --cases N03 E02 X01 --repeats 1.

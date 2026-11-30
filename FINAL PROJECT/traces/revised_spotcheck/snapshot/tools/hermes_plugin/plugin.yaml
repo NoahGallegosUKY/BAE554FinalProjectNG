@@ -1,0 +1,5 @@
+name: water-quality-checker
+version: "1.0.0"
+description: Read-only numeric checking for the fictional BAE 554 water quality project.
+provides_tools:
+  - check_water_quality

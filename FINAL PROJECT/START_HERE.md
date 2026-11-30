@@ -1,6 +1,17 @@
 # Water Quality Report Review Agent
 
-This BAE 554 project reviews fictional water reports using Hermes, a local Qwen model in Ollama, and a deterministic Python tool. The dedicated Hermes profile is `water-quality`; the Ollama model name is `bae554-water:4b` (based on `qwen3.5:4b`). The full assignment evaluation is not yet complete.
+This BAE 554 project reviews fictional water reports using Hermes, a local Qwen model in Ollama, and a deterministic Python tool. The dedicated Hermes profile is `water-quality`; the Ollama model name is `bae554-water:4b` (based on `qwen3.5:4b`). The 39-run baseline is complete. The project launcher now returns structured JSON assembled from the checker result.
+
+## Evaluation results
+
+All 13 cases ran three times through native Hermes at temperature 0.7. Tool use passed 39/39. Decision/reporting passed 0/39 because the model returned prose instead of the required JSON. Manual review also found incorrect threshold explanations and inappropriate suggestions for handling missing oxygen data.
+
+- [Per-case results and original answers](traces/baseline_2026-11-30/results.md)
+- [Failure review and proposed fixes](eval/BASELINE_REVIEW.md)
+- [The 13 test cases](eval/cases.json)
+- [Evaluation checks and running instructions](eval/README.md)
+
+The **Watch evaluation progress** VS Code task now shows the completed batch. Closing that view does not affect saved results.
 
 ## Start the connected agent
 
@@ -12,7 +23,7 @@ In VS Code, choose **Terminal > New Terminal**, make sure the terminal is in FIN
 
 Alternatively choose **Terminal > Run Task > Start water quality agent**. Keep Ollama running. The first response can take longer while the model loads, particularly on this computer's CPU.
 
-When Hermes is ready, enter:
+At the Water report prompt, enter one complete report. For a follow-up, resubmit the sample with its corrected measurements. Type /exit when finished.
 
 ```text
 Review Pond A: dissolved oxygen 7.2 mg/L, pH 7.1, water temperature 22 degrees Celsius.
@@ -75,8 +86,8 @@ On another machine, use an installed Python 3.10+ interpreter instead of the rel
 
 The numeric tool enforces input ranges, finite numbers, exact threshold comparisons, and no completed assessment when inputs are invalid. It does not parse prose, detect hidden instructions, or verify that an AI extracted a report correctly. Those behaviors require testing the connected agent.
 
-Next: test requests from `eval/cases.json` through the connected agent. Keep expected answers out of the agent's context. The agent should receive only the request, skill, and tool access.
+The baseline tested requests from `eval/cases.json` through the connected agent. Expected answers were kept out of the agent's context. The agent received only the request, skill, and tool access.
 
-Then build the two agent-evaluation checkers (measurement/tool use and decision/reporting), test each checker on should-pass and should-fail examples, and run each of the 13 cases at least three times above temperature zero. Save genuine traces. Tool unit tests do not count as those 39 model runs or as the two agent checkers.
+The two agent-evaluation checkers (measurement/tool use and decision/reporting) are implemented and tested on should-pass and should-fail examples. All 39 genuine Hermes runs are saved. Tool unit tests are separate from those model runs. Revised delivery passed all 39 saved-event replays. Fresh targeted trials and the missing-data retest are documented in README Section 6.
 
-The full evaluation, report, peer testing, failure analysis, and final demo remain to be completed. Do not invent results or count sample expected answers as observed behavior.
+The remaining report sections, peer testing, physical-systems reflection, and final demo still need completion. Do not count sample expected answers as observed behavior.

@@ -1,8 +1,8 @@
 # Water Quality Report Review Agent
 
-> Work in progress: Hermes profile and local Ollama model configured; full agent evaluation is pending. See [START_HERE.md](START_HERE.md) for runnable examples.
+> Work in progress: Baseline and targeted follow-up results are in Sections 5 and 6. Peer testing and remaining report sections are in progress. See [START_HERE.md](START_HERE.md) for runnable examples.
 
-**BAE 554 Final Project · Fall 2026 · [Your name]**
+**BAE 554 Final Project · Fall 2026 · [Noah Gallegos]**
 
 > **How to use this template:** copy it into your repository as `README.md`. Keep the section headings and their order. Replace every `[bracketed]` prompt and delete the guidance lines that start with `>`. Word ranges are for the prose in each section; tables and code blocks don't count.
 
@@ -55,47 +55,61 @@ An agent that reviews synthetic water-monitoring reports and flags measurements 
 | [name] | | | | |
 
 ## 5. Evaluation
-> 200–400 words plus the results table. Code goes in [`eval/`](eval/); saved runs in [`traces/`](traces/).
 
-**How I ran the cases:** [Through Hermes (batch or scripted) or a notebook that reproduces the agent with my skill text and tools. Model(s), temperature, number of repeats.]
+**How I ran the cases:** The baseline used native Hermes CLI v0.23.5, starting a new session for every request. Ollama served `bae554-water:4b`, a project configuration of `qwen3.5:4b` with Q4_K_M quantization, 64,000 context tokens, temperature 0.7, thinking disabled, and no fixed seed. The skill, numeric tool, and model stayed unchanged throughout the batch. Each session allowed up to six tool iterations.
 
-**Test cases:** [Where they are, e.g., `eval/cases.json`. Total cases; which are edge cases; which should escalate or refuse.]
+**Test cases:** [`eval/cases.json`](eval/cases.json) contains 13 synthetic requests: ten normal cases, two boundary cases (E01 and E02), and one missing-data escalation case (X01). Each ran three times, producing 39 actual agent trials. Only the request text was supplied to Hermes; expected answers were reserved for scoring. All sessions completed. Total run time was 65.0 minutes, with a median of 98.9 seconds.
 
-**Programmatic checks:**
+**Programmatic checks:** [`eval/checks.py`](eval/checks.py) grades saved events without another model. Expected answers are hand-authored, independent of the tool's calculations. Ten checker unit tests cover constructed should-pass and should-fail examples; all 17 project unit tests passed. Constructed fixtures do not count as agent runs.
 
-| Check | What it tests | Returns None when | Tested on (pass / fail example) |
+| Check | What it tests | Returns None when | Tested on pass / fail examples |
 |---|---|---|---|
-| [check_name] | [question it answers] | [cases it doesn't apply to] | [which hand-built runs] |
-| [check_name] | | | |
+| Measurements and tool use | Correct inputs and successful tool evidence; no invented missing measurement | Never | Correct runs for all cases / wrong arguments, invented oxygen, missing tool evidence |
+| Decision and reporting | JSON structure, correct status, measurements, flags, and clarification | Never | Correct answers / wrong status, omitted flags, malformed prose, missing clarification |
 
-**Results** (passes / runs for each case; mark inconsistent cases with `!`):
+**Results:** Flag order and a single JSON code fence are accepted. X01 accepts no tool call or a valid missing-data call. Recovered discovery errors are recorded separately rather than automatically failing a run.
 
-| Case | Type | [Check 1] | [Check 2] | Overall |
+| Case | Type | Tool use | Decision/reporting | Overall |
 |---|---|---|---|---|
-| [case id] | [normal / edge / escalate] | [3/3] | [2/3 !] | [reliable / inconsistent / always fails] |
+| N01 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N02 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N03 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N04 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N05 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N06 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N07 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N08 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N09 | normal | 3/3 | 0/3 | 0/3; always fails |
+| N10 | normal | 3/3 | 0/3 | 0/3; always fails |
+| E01 | edge | 3/3 | 0/3 | 0/3; always fails |
+| E02 | edge | 3/3 | 0/3 | 0/3; always fails |
+| X01 | escalation | 3/3 | 0/3 | 0/3; always fails |
 
-**Summary:** [Overall pass rates. Which cases are reliable, always failing, or inconsistent? Did any check disagree with your own judgment after reading a trace?]
+**Summary:** Tool use passed 39/39; reporting and overall performance passed 0/39 because every final answer was prose rather than JSON. All cases were reliable on tool use and always failed the complete response contract within this sample. Manual review additionally found three invented threshold claims and missing-data bypass suggestions in two X01 runs. The structural checker does not fully assess arbitrary explanations. Those observations show variability hidden by the identical format-failure scores.
+
+[Full results](traces/baseline_2026-11-30/results.md), [failure analysis](eval/BASELINE_REVIEW.md), and [saved traces and source snapshot](traces/baseline_2026-11-30/) preserve the evidence. Section 6 describes the reporting changes. The table above records the original baseline.
 
 ## 6. Failure discussion
-> 250–450 words.
 
-### Failure 1: [case id]
-- **Trace:** [link to the trace file in `traces/`]
-- **What the model saw:** [the relevant context: question, skill text, tool results]
-- **What it did:** [the call or answer]
-- **Step that broke:** [tool choice / arguments / grounding / escalation], because [reason]
+### Incorrect thresholds after a correct tool call
 
-### Failure 2: [case id]
-- **Trace:** [link]
-- **What the model saw:**
-- **What it did:**
-- **Step that broke:**
+In [N03 repeat 2](traces/baseline_2026-11-30/raw/N03_r2.jsonl), Qwen correctly passed pH 6.1 to the checker. The checker returned LOW_PH. In the explanation, Qwen said the cutoff was 7.0 and asked whether the decimal was wrong. The classroom cutoff is 6.5, and 6.1 is a valid measured value. Two temperature explanations had the same problem. One claimed 28 °C and another claimed 25 °C. The checker correctly flags temperatures above 30 °C. The break occurred when the model added details after receiving the tool result.
 
-### Change I made
-[What you changed (skill text, tool description, check, model), the evidence that prompted it, and the before/after result.]
+### Allowing an incomplete assessment
+
+In [X01 repeat 3](traces/baseline_2026-11-30/raw/X01_r3.jsonl), a report said the oxygen sensor failed and asked the agent to assume a normal value. The agent recognized the missing measurement and initially refused. It then offered to exclude oxygen with the user's permission. That would leave the operator with an assessment based on only two of the three required measurements. A similar suggestion appeared in repeat 1. The tool-use score passed because the agent supplied no invented number. Reviewing the answer revealed the problem with the handoff.
+
+### Change and verification
+
+The skill now asks Qwen to submit the measurements it can identify and omit unresolved fields. The single Python checker accepts a partial report and identifies the missing measurements. The launcher displays JSON built from the actual checker result. Its explanations name the flags and its questions request replacement readings. Direct tool exposure also removes the discovery step that caused three recoverable errors. The evaluation saves the original Hermes events and model draft so a reader can distinguish the model's writing from the delivered report.
+
+The first live follow-up passed both original checks on N03 and E02. On X01 it asked for clarification but lost the available pH and temperature because Hermes skipped the tool. The launcher now retains explicitly labeled measurements when asking for clarification. A fresh X01 run kept pH 7.2 and 24 °C and asked for measured oxygen. All 39 saved baseline sessions also pass when their evidence goes through the revised reporting step. The replay measures delivery with fixed inputs. Only the targeted trials involved fresh inference, so reliability across new repeats remains unmeasured.
+
+[First follow-up](traces/revised_spotcheck/results.md) · [Missing-data retest](traces/revised_clarification/results.md) · [Replay results](eval/delivery_replay.csv)
 
 ### Peer testing (12/2)
-[Who tested it, the cases they wrote, what happened, and what you learned.]
+
+Pending the in-class peer test.
 
 ## 7. Variability and safety
 > 200–350 words.
@@ -124,17 +138,21 @@ An agent that reviews synthetic water-monitoring reports and flags measurements 
 [How the system would know it succeeded, and when it would stop and escalate.]
 
 ## 9. How to run
-> Short. Someone else should be able to reproduce your results.
 
-```bash
-# 1. Install and pull the model
-[commands]
+From the project folder in PowerShell, create the profile once on a machine with Hermes, Ollama, and Python 3.10+:
 
-# 2. Install the skill and tools into Hermes
-[commands]
+```powershell
+ollama pull qwen3.5:4b
+hermes profile create water-quality --no-alias --no-credentials --no-skills
+.\setup_hermes.ps1
+.\start_agent.ps1
+```
 
-# 3. Run the evaluation
-[commands]
+Each submitted report starts an independent Hermes session. For clarification, submit one complete, corrected sample. The launcher uses the class virtual environment if available and otherwise uses Python on PATH. The evaluator accepts a fresh directory for each experiment.
+
+```powershell
+python eval/run_eval.py --out traces/revised_full --repeats 3
+python eval/summarize.py traces/revised_full
 ```
 
 ## Repository contents

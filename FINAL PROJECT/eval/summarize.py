@@ -18,6 +18,9 @@ def main():
     args = parser.parse_args()
     batch = ROOT / args.batch
     cases = json.loads((batch / 'snapshot/eval/cases.json').read_text(encoding='utf-8-sig'))
+    manifest = json.loads((batch / 'manifest.json').read_text(encoding='utf-8'))
+    if 'case_ids' in manifest:
+        cases = [case for case in cases if case['id'] in manifest['case_ids']]
     by_id = {case['id']: case for case in cases}
     runs = [json.loads(line) for line in (batch / 'runs.jsonl').read_text(encoding='utf-8').splitlines()]
     scored, rows, reasons = [], [], Counter()
@@ -38,7 +41,8 @@ def main():
         writer.writerows(rows)
     (batch / 'scored_runs.jsonl').write_text(''.join(json.dumps(r, ensure_ascii=False)+'\n' for r in scored), encoding='utf-8')
     manifest = json.loads((batch / 'manifest.json').read_text(encoding='utf-8'))
-    lines = ['# Baseline evaluation results', '',
+    title = 'Revised agent evaluation' if 'case_ids' in manifest else 'Baseline evaluation results'
+    lines = ['# ' + title, '',
              f'Completed: {len(runs)}/{manifest["planned_runs"]} planned runs. Batch state: {manifest["status"]}.', '',
              'Native Hermes CLI with a new session per run; local `bae554-water:4b` (Qwen 3.5 4B, Q4_K_M), temperature 0.7, thinking off, up to six tool iterations. No fixed seed. Skill, tool and model were held constant.', '',
              'Both checks must pass for an overall pass. A failed response-format check does not by itself mean the numeric classification was wrong.', '',
@@ -49,7 +53,7 @@ def main():
         n = len(subset)
         counts = [sum(r['checks'][name]['pass'] for r in subset) for name in ('measurements_and_tool_use','decision_and_reporting')]
         total = sum(r['overall_pass'] for r in subset)
-        label = 'pending' if n < manifest['repeats'] else ('reliable' if total == n else 'always fails' if total == 0 else 'inconsistent !')
+        label = 'single trial' if n == manifest['repeats'] == 1 else 'pending' if n < manifest['repeats'] else ('reliable' if total == n else 'always fails' if total == 0 else 'inconsistent !')
         lines.append(f'| {case["id"]} | {case["type"]} | {counts[0]}/{n} | {counts[1]}/{n} | {total}/{n} | {label} |')
     lines += ['', '## Overall counts', '']
     for name in ('measurements_and_tool_use','decision_and_reporting'):

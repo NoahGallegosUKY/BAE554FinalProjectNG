@@ -1,0 +1,94 @@
+"""Run Hermes for one report and render a JSON assessment from its tool evidence."""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LABELS = {
+    "dissolved_oxygen_mg_l": "dissolved oxygen in mg/L",
+    "ph": "pH",
+    "temperature_c": "water temperature in degrees Celsius",
+}
+FLAGS = {
+    "LOW_DO": "low dissolved oxygen",
+    "LOW_PH": "low pH",
+    "HIGH_PH": "high pH",
+    "HIGH_TEMPERATURE": "high water temperature",
+}
+
+
+def clarification():
+    return dict(status="NEEDS_CLARIFICATION",
+                measurements=dict.fromkeys(LABELS), flags=[],
+                questions=["Please provide one sample with measured dissolved oxygen in mg/L, pH and water temperature in degrees Celsius."],
+                explanation="The fictional classroom assessment needs a single verified set of measurements.")
+
+
+def render(events):
+    """Accept one distinct direct checker result from this session only."""
+    calls = {}
+    results = []
+    for event in events:
+        if event.get("name") != "check_water_quality":
+            continue
+        key = event.get("tool_call_id")
+        if key and event["type"] == "tool_use":
+            calls[key] = event.get("input")
+        if event["type"] == "tool_result" and key in calls and not event.get("is_error"):
+            data = json.loads(event["output"])
+            measurements = data["measurements"]
+            if set(measurements) != set(LABELS):
+                return clarification()
+            if any(value is not None and value != calls[key].get(field)
+                   for field, value in measurements.items()):
+                return clarification()
+            results.append(data)
+    if not results or any(item != results[0] for item in results):
+        return clarification()
+    data = results[0]
+    missing = [field for field in LABELS if data["measurements"][field] is None]
+    flags = data["flags"]
+    status = data["status"]
+    if missing:
+        if flags or status != "NEEDS_CLARIFICATION":
+            return clarification()
+        explanation = "The fictional classroom assessment requires a measured value for each unresolved field."
+    elif flags and status == "REVIEW_REQUIRED" and all(flag in FLAGS for flag in flags):
+        explanation = "Human review is required under the fictional classroom protocol for " + ", ".join(FLAGS[f] for f in flags) + "."
+    elif not flags and status == "WITHIN_LIMITS":
+        explanation = "All three measurements meet the fictional classroom thresholds."
+    else:
+        return clarification()
+    return dict(status=status, measurements=data["measurements"], flags=flags,
+                questions=["Please provide the measured " + LABELS[f] + "." for f in missing],
+                explanation=explanation)
+
+
+def present(events):
+    """Preserve original events and model text alongside the delivered answer."""
+    last = events[-1]
+    if last.get("type") != "result" or last.get("exit_code") != 0:
+        raise RuntimeError("Hermes did not complete the request.")
+    return {**last, "model_draft": last.get("text"), "text": json.dumps(render(events), ensure_ascii=False)}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--request", required=True)
+    args = parser.parse_args()
+    command = ["hermes", "-p", "water-quality", "chat", "--provider", "custom",
+               "--base-url", "http://127.0.0.1:11434/v1", "--model", "bae554-water:4b",
+               "--toolsets", "water_quality", "--skills", "water-quality-report-review",
+               "--reasoning", "none", "--max-turns", "6", "--format", "stream-json", "--query-file", "-"]
+    output = subprocess.run(command, input=args.request, capture_output=True, check=True,
+                            text=True, encoding="utf-8", cwd=ROOT, env={**os.environ, "PYTHONUTF8":"1"})
+    events = [json.loads(line) for line in output.stdout.splitlines() if line.strip()]
+    print(json.dumps(json.loads(present(events)["text"]), indent=2))
+
+
+if __name__ == "__main__":
+    main()
+

@@ -1,0 +1,4 @@
+run_id,case_id,repeat,tool_pass,answer_pass,overall_pass,duration_seconds,failure_reasons
+N03_r1,N03,1,True,True,True,144.797,
+E02_r1,E02,1,True,True,True,98.0,
+X01_r1,X01,1,True,False,False,79.922,wrong_reported_measurement:ph; wrong_reported_measurement:temperature_c

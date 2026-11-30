@@ -12,18 +12,22 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 
 from checks import score
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from review_report import present
+
 PROFILE = Path(os.environ['LOCALAPPDATA']) / 'hermes/profiles/water-quality'
 MODEL = 'bae554-water:4b'
 SOURCE_FILES = ['skill/SKILL.md', 'skill/references/protocol.md', 'skill/scripts/check_water.py',
                 'tools/hermes_plugin/__init__.py', 'tools/hermes_plugin/plugin.yaml',
                 'config/hermes-config.yaml', 'config/Modelfile', 'eval/cases.json',
-                'eval/checks.py', 'eval/test_checks.py', 'eval/run_eval.py']
+                'tools/review_report.py', 'eval/checks.py', 'eval/test_checks.py', 'eval/run_eval.py']
 
 
 def now():
@@ -54,10 +58,11 @@ def verify_install():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', default='traces/baseline_2026-11-30')
+    parser.add_argument('--out', default='traces/revised_full')
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--timeout', type=int, default=1200,
                         help='Stop the batch for investigation if a run exceeds this many seconds.')
+    parser.add_argument('--cases', nargs='+', help='Optional subset of case IDs')
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error('repeats must be positive')
@@ -67,11 +72,16 @@ def main():
     raw.mkdir(exist_ok=True)
     verify_install()
     cases = json.loads((ROOT / 'eval/cases.json').read_text(encoding='utf-8-sig'))
+    if args.cases:
+        known = {case['id'] for case in cases}
+        if set(args.cases) - known:
+            parser.error('Unknown case ID')
+        cases = [case for case in cases if case['id'] in args.cases]
     fingerprints = {path: digest(ROOT / path) for path in SOURCE_FILES}
     manifest_path = destination / 'manifest.json'
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-        if manifest['source_sha256'] != fingerprints or manifest['repeats'] != args.repeats:
+        if manifest.get('case_ids') != [c['id'] for c in cases] or manifest['source_sha256'] != fingerprints or manifest['repeats'] != args.repeats:
             raise RuntimeError('Sources/settings changed. Use a new output directory for a new experiment.')
     else:
         model_info = ollama('/api/show', {'model': MODEL})
@@ -82,7 +92,7 @@ def main():
         manifest = dict(started_utc=now(), harness='native Hermes CLI', model=MODEL,
                         model_digest=model_tag['digest'], model_parameters=model_info['parameters'],
                         model_details=model_info['details'], reasoning='none', temperature=0.7,
-                        seed=None, repeats=args.repeats, planned_runs=len(cases)*args.repeats,
+                        case_ids=[c['id'] for c in cases], seed=None, repeats=args.repeats, planned_runs=len(cases)*args.repeats,
                         max_turns=6, profile='water-quality', source_sha256=fingerprints,
                         hermes_version=subprocess.check_output(['hermes', '--version'], text=True, encoding='utf-8', errors='replace'),
                         status='running')
@@ -140,6 +150,8 @@ def main():
                     events.append(json.loads(line))
                 except ValueError:
                     parse_errors.append(line_number)
+            if returncode == 0 and events and events[-1].get('type') == 'result' and events[-1].get('exit_code') == 0:
+                events[-1] = present(events, case["request"])
             run = dict(run_id=run_id, case_id=case['id'], repeat=repeat, request=case['request'],
                        started_utc=started, ended_utc=now(), duration_seconds=round(time.monotonic()-clock, 3),
                        returncode=returncode, events=events, non_json_stdout_lines=parse_errors,

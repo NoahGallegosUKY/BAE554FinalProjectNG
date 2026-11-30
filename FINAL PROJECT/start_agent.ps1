@@ -1,11 +1,15 @@
 param([string]$Prompt)
 $ErrorActionPreference = 'Stop'
-Push-Location $PSScriptRoot
-try {
-    $hermesArgs = @('-p', 'water-quality', 'chat', '--cli', '--provider', 'custom', '--base-url', 'http://127.0.0.1:11434/v1', '--model', 'bae554-water:4b', '--toolsets', 'water_quality', '--skills', 'water-quality-report-review', '--max-turns', '6')
-    if ($Prompt) { $hermesArgs += @('--query', $Prompt, '--oneshot') }
-    & hermes @hermesArgs
-    if ($LASTEXITCODE -ne 0) { throw "Hermes exited with code $LASTEXITCODE" }
-} finally {
-    Pop-Location
+$python = Join-Path $PSScriptRoot '../.venv/Scripts/python.exe'
+if (-not (Test-Path $python)) { $python = 'python' }
+function Review([string]$Report) {
+    & $python (Join-Path $PSScriptRoot 'tools/review_report.py') --request $Report
+    if ($LASTEXITCODE -ne 0) { throw "Review failed ($LASTEXITCODE)." }
+}
+if ($Prompt) { Review $Prompt; return }
+Write-Host 'Enter one complete synthetic sample per report. Type /exit to finish. For clarification, resubmit the complete sample.'
+while ($true) {
+    $report = Read-Host 'Water report'
+    if (-not $report -or $report -eq '/exit') { break }
+    Review $report
 }

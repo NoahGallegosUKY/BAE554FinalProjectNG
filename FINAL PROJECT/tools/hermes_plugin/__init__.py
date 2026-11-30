@@ -23,7 +23,7 @@ def register(ctx):
         "description": (
             "Check one synthetic water sample against the fictional classroom protocol. "
             "Pass measured dissolved oxygen in mg/L, unitless pH, and temperature in Celsius. "
-            "Never invent missing values. Returns status, flags, and input issues; "
+            "Omit unresolved fields. Send the available measurements even for an incomplete report. Returns status, flags, and input issues; "
             "does not certify drinking-water safety or operate equipment."
         ),
         "parameters": {
@@ -33,7 +33,7 @@ def register(ctx):
                 "ph": {"type": "number", "description": "Measured pH, unitless."},
                 "temperature_c": {"type": "number", "description": "Measured water temperature in Celsius."},
             },
-            "required": ["dissolved_oxygen_mg_l", "ph", "temperature_c"],
+            "required": [],
             "additionalProperties": False,
         },
     }
