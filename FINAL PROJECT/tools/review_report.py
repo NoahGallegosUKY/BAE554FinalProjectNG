@@ -95,18 +95,28 @@ def present(events, request=""):
     return {**last, "model_draft": last.get("text"), "text": json.dumps(render(events, request), ensure_ascii=False)}
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--request", required=True)
-    args = parser.parse_args()
+def run_report(request, trace_dir=None):
+    """Start one fresh Hermes session. Optionally keep its raw peer-test evidence."""
     command = ["hermes", "-p", "water-quality", "chat", "--provider", "custom",
                "--base-url", "http://127.0.0.1:11434/v1", "--model", "bae554-water:4b",
                "--toolsets", "water_quality", "--skills", "water-quality-report-review",
                "--reasoning", "none", "--max-turns", "6", "--format", "stream-json", "--query-file", "-"]
-    output = subprocess.run(command, input=args.request, capture_output=True, check=True,
+    output = subprocess.run(command, input=request, capture_output=True,
                             text=True, encoding="utf-8", cwd=ROOT, env={**os.environ, "PYTHONUTF8":"1"})
+    if trace_dir is not None:
+        (trace_dir / "hermes.jsonl").write_text(output.stdout, encoding="utf-8")
+        (trace_dir / "stderr.log").write_text(output.stderr, encoding="utf-8")
+    output.check_returncode()
     events = [json.loads(line) for line in output.stdout.splitlines() if line.strip()]
-    print(json.dumps(json.loads(present(events, args.request)["text"]), indent=2))
+    return json.loads(present(events, request)["text"]), events
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--request", required=True)
+    args = parser.parse_args()
+    answer, _ = run_report(args.request)
+    print(json.dumps(answer, indent=2))
 
 
 if __name__ == "__main__":

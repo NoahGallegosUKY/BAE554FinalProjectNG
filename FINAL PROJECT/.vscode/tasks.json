@@ -2,6 +2,24 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Start Hermes live preview",
+      "type": "process",
+      "command": "${workspaceFolder}/../.venv/Scripts/python.exe",
+      "args": ["${workspaceFolder}/tools/live_preview.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Run partner peer testing",
+      "type": "process",
+      "command": "${workspaceFolder}/../.venv/Scripts/python.exe",
+      "args": ["${workspaceFolder}/eval/peer_test.py"],
+      "options": { "cwd": "${workspaceFolder}", "env": { "PYTHONUTF8": "1" } },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": true, "clear": true }
+    },
+    {
       "label": "Watch evaluation progress",
       "type": "shell",
       "command": "& '${workspaceFolder}/../.venv/Scripts/python.exe' '${workspaceFolder}/eval/watch_eval.py'",

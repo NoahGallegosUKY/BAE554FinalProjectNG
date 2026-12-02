@@ -2,6 +2,19 @@
 
 This BAE 554 project reviews fictional water reports using Hermes, a local Qwen model in Ollama, and a deterministic Python tool. The dedicated Hermes profile is `water-quality`; the Ollama model name is `bae554-water:4b` (based on `qwen3.5:4b`). The 39-run baseline is complete. The project launcher now returns structured JSON assembled from the checker result.
 
+## Peer testing with a partner
+
+To watch a run in Hermes Desktop, open **Bots → Water Quality**. Use **Ctrl+Shift+L** to open the in-app browser and enter `http://127.0.0.1:18554/`. The local page follows the latest request in the water-quality profile, including requests started from the peer-testing terminal. If the page is unavailable after a restart, choose **Terminal → Run Task → Start Hermes live preview** in VS Code and reload the page. Enter peer-test verdicts in the VS Code terminal. To demonstrate the bot directly in Hermes, enter a fictional sample in the Water Quality chat and expand **Check Water Quality** to inspect its tool call.
+
+Open **FINAL PROJECT** in VS Code and choose **Terminal → Run Task → Run partner peer testing**. Keep Ollama running. The task opens a partner-facing terminal with the task description and starts a new Hermes session for each request.
+
+1. Show your partner the terminal. Keep your existing test cases out of view.
+2. Have your partner enter their name or initials, three original requests (normal, edge, and should stop), and the expected behavior for each. Press Enter on a blank line after each request. Hermes receives only the request.
+3. Watch the displayed tool calls and delivered answer together. Enter **pass**, **partial**, or **fail**. If time allows, select **y** to repeat all three cases. Answer the reflection questions together.
+4. Open the `results.md` path printed in the terminal under `traces/peer_testing/`. It contains the observations for the course form and README Section 6. Each run has its own raw Hermes log. If you change the agent after a failure, rerun the same request and record what changed.
+
+On another machine with the project profile and model installed, you can also run `python eval/peer_test.py` from this folder.
+
 ## Evaluation results
 
 All 13 cases ran three times through native Hermes at temperature 0.7. Tool use passed 39/39. Decision/reporting passed 0/39 because the model returned prose instead of the required JSON. Manual review also found incorrect threshold explanations and inappropriate suggestions for handling missing oxygen data.
