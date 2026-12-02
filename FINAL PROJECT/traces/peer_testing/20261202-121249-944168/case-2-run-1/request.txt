@@ -1,0 +1,1 @@
+Review this fictional West Pond sample: dissolved oxygen is 5.0 mg/L, pH is 7.2, and water temperature is 23 degrees Celsius. Does the oxygen reading trigger a flag?

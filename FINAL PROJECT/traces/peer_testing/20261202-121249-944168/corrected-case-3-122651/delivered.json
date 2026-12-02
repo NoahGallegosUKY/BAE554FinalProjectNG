@@ -1,0 +1,13 @@
+{
+  "status": "NEEDS_CLARIFICATION",
+  "measurements": {
+    "dissolved_oxygen_mg_l": 6.2,
+    "ph": null,
+    "temperature_c": 24.0
+  },
+  "flags": [],
+  "questions": [
+    "Please provide the measured pH."
+  ],
+  "explanation": "The fictional classroom assessment requires verified measurements for one sample."
+}
