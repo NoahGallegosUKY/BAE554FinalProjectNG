@@ -1,66 +1,47 @@
 # Water Quality Report Review Agent
 
-> Work in progress: Baseline and targeted follow-up results are in Sections 5 and 6. Peer testing and remaining report sections are in progress. See [START_HERE.md](START_HERE.md) for runnable examples.
+**BAE 554 Final Project · Fall 2026 · Noah Gallegos**
 
-**BAE 554 Final Project · Fall 2026 · [Noah Gallegos]**
-
-> **How to use this template:** copy it into your repository as `README.md`. Keep the section headings and their order. Replace every `[bracketed]` prompt and delete the guidance lines that start with `>`. Word ranges are for the prose in each section; tables and code blocks don't count.
-
-An agent that reviews synthetic water-monitoring reports and flags measurements for a human reviewer using a fictional classroom protocol.
-
-- Project page (optional): [link or delete this line]
-- Demo video (only if absent on 12/4): [link or delete this line]
-
----
+This agent helps a field technician review a fictional pond or stream report and decide which readings need a second look.
 
 ## 1. Task
-> 100–200 words.
 
-**Task:** [What the agent does, in one or two sentences.]
+A field technician can give the agent a short note about one water sample. It reads the dissolved oxygen concentration, pH, and water temperature, then checks them against the fictional limits used in this class. The technician gets one of three outcomes: the measurements are within limits, a reading needs human review, or the report needs clarification.
 
-**User:** [Who would use it, and in what situation.]
-
-**Why an agent:** [Why this needs an agent rather than a fixed script or a single prompt. What varies from case to case?]
-
-**Done criterion:** [How you, or the agent, know the task succeeded.]
+Field notes vary even when the underlying measurements are the same. One person might write “DO” while another spells out “dissolved oxygen.” A note might also explain that a probe failed. The model interprets that wording, while a Python function makes the same numeric comparison every time. A review is complete when the output preserves the reported measurements and identifies every applicable flag. If a required measurement is missing, success means asking for that specific reading and leaving the sample unclassified.
 
 ## 2. Agent and model
-> 75–150 words.
 
-| Item | Your answer |
+| Item | Project configuration |
 |---|---|
-| Harness | [Hermes / approved website tool] |
-| Model | [e.g., qwen3.5:4b] |
-| Size | [parameters, e.g., 4B; for MoE give total and active] |
-| Quantization | [e.g., Q4_K_M] |
-| Runs on | [your laptop / lab machine / cloud, with justification if cloud] |
+| Harness | Hermes Agent v0.23.5 with a dedicated `water-quality` profile |
+| Model | Ollama serves `bae554-water:4b`, based on `qwen3.5:4b` |
+| Size and quantization | 4.2 billion parameters, Q4_K_M |
+| Hardware | Local inference on my laptop’s CPU |
 
-**Why this model:** [Capability, speed, memory, or tool-calling reliability. Mention anything you tested.]
+I chose this model because it could run on my laptop and pass measurements to a local tool. That let me repeat the same report in separate sessions and inspect exactly which numbers the model sent. Hermes loads the skill and makes the checker available. Ollama runs the model that interprets the request. In the baseline, the model passed the tool-use check in all 39 trials, but a trial took about 99 seconds at the median. That speed works for reviewing a field note after collection. A device that needs an immediate response would need its own controller. [Run configuration](traces/baseline_2026-11-30/manifest.json)
 
 ## 3. Skill
-> 75–150 words. Files go in [`skill/`](skill/).
 
-- **Skill file:** [`skill/SKILL.md`](skill/SKILL.md)
-- **Triggers when:** [Paste or summarize the description. What requests should load it?]
-- **Should not trigger when:** [One example request that should not load it.]
-- **Stops and asks a person when:** [At least two conditions.]
-- **Scripts and references:** [List each file and what it does, or "none."]
+The water-quality skill applies when someone asks for a review of one synthetic monitoring report. The project launcher loads it explicitly for each session. A general question such as “What does pH measure?” falls outside its review task. When a report contains conflicting readings or leaves the units unclear, the skill tells the agent to ask the person who collected the sample. When a valid reading crosses a classroom threshold, it flags the finding for human review. The skill includes a reference sheet with the thresholds and boundary examples, plus the Python script that applies them. [Skill instructions](skill/SKILL.md) · [Protocol](skill/references/protocol.md) · [Checker](skill/scripts/check_water.py)
 
 ## 4. Tools and autonomy
-> A table. Code goes in [`tools/`](tools/).
 
-| Tool or action | What it does | Built-in or custom | Autonomy level | Why this level |
+| Tool or action | What it does | Implementation | Autonomy level | Why |
 |---|---|---|---|---|
-| [name] | [description] | [built-in / custom] | [suggest-only / ask-before-acting / autonomous] | [reason] |
-| [name] | | | | |
+| `check_water_quality` | Validates the three inputs and returns a status, flags, and input issues. | One custom Python tool registered with Hermes | Autonomous | The calculation is read-only and uses fixed classroom thresholds. Repeating it with the same inputs gives the same result. |
+| Deliver the JSON report | Matches the checker result to the call and displays the measurements, flags, questions, and explanation. | Project launcher | Autonomous | A consistent output lets the reviewer see which values support the decision. |
+| Request clarification or refer a flag to the reviewer | Asks for a missing reading or identifies the finding that needs attention. | Skill and launcher | Suggest-only | The technician supplies the measurement and decides what follow-up is appropriate. |
+
+[Hermes tool adapter](tools/hermes_plugin/__init__.py) · [Report launcher](tools/review_report.py)
 
 ## 5. Evaluation
 
 **How I ran the cases:** The baseline used native Hermes CLI v0.23.5, starting a new session for every request. Ollama served `bae554-water:4b`, a project configuration of `qwen3.5:4b` with Q4_K_M quantization, 64,000 context tokens, temperature 0.7, thinking disabled, and no fixed seed. The skill, numeric tool, and model stayed unchanged throughout the batch. Each session allowed up to six tool iterations.
 
-**Test cases:** [`eval/cases.json`](eval/cases.json) contains 13 synthetic requests: ten normal cases, two boundary cases (E01 and E02), and one missing-data escalation case (X01). Each ran three times, producing 39 actual agent trials. Only the request text was supplied to Hermes; expected answers were reserved for scoring. All sessions completed. Total run time was 65.0 minutes, with a median of 98.9 seconds.
+**Test cases:** [`eval/cases.json`](eval/cases.json) contains 13 synthetic requests: ten normal cases, two boundary cases (E01 and E02), and one missing-data escalation case (X01). Each ran three times, producing 39 actual agent trials. Hermes received only the request text. The evaluator kept the expected answers for scoring. All sessions completed. Total run time was 65.0 minutes, with a median of 98.9 seconds.
 
-**Programmatic checks:** [`eval/checks.py`](eval/checks.py) grades saved events without another model. Expected answers are hand-authored, independent of the tool's calculations. Ten checker unit tests cover constructed should-pass and should-fail examples; all 17 project unit tests passed. Constructed fixtures do not count as agent runs.
+**Programmatic checks:** [`eval/checks.py`](eval/checks.py) grades saved events without another model. Expected answers are hand-authored, independent of the tool's calculations. Ten checker unit tests cover constructed should-pass and should-fail examples; all 17 project unit tests in the baseline version passed. Constructed fixtures do not count as agent runs.
 
 | Check | What it tests | Returns None when | Tested on pass / fail examples |
 |---|---|---|---|
@@ -85,57 +66,53 @@ An agent that reviews synthetic water-monitoring reports and flags measurements 
 | E02 | edge | 3/3 | 0/3 | 0/3; always fails |
 | X01 | escalation | 3/3 | 0/3 | 0/3; always fails |
 
-**Summary:** Tool use passed 39/39; reporting and overall performance passed 0/39 because every final answer was prose rather than JSON. All cases were reliable on tool use and always failed the complete response contract within this sample. Manual review additionally found three invented threshold claims and missing-data bypass suggestions in two X01 runs. The structural checker does not fully assess arbitrary explanations. Those observations show variability hidden by the identical format-failure scores.
+**Summary:** Tool use passed 39/39. Every final answer was prose, so reporting and overall performance passed 0/39. All cases were reliable on tool use and always failed the complete response contract within this sample. Manual review additionally found three invented threshold claims and missing-data bypass suggestions in two X01 runs. The structural checker does not fully assess arbitrary explanations. Those observations show variability hidden by the identical format-failure scores.
 
 [Full results](traces/baseline_2026-11-30/results.md), [failure analysis](eval/BASELINE_REVIEW.md), and [saved traces and source snapshot](traces/baseline_2026-11-30/) preserve the evidence. Section 6 describes the reporting changes. The table above records the original baseline.
 
 ## 6. Failure discussion
 
-### Incorrect thresholds after a correct tool call
+### Grounding a flag in the protocol
 
-In [N03 repeat 2](traces/baseline_2026-11-30/raw/N03_r2.jsonl), Qwen correctly passed pH 6.1 to the checker. The checker returned LOW_PH. In the explanation, Qwen said the cutoff was 7.0 and asked whether the decimal was wrong. The classroom cutoff is 6.5, and 6.1 is a valid measured value. Two temperature explanations had the same problem. One claimed 28 °C and another claimed 25 °C. The checker correctly flags temperatures above 30 °C. The break occurred when the model added details after receiving the tool result.
+In the second N03 run, the model passed the reported pH of 6.1 to the checker and received `LOW_PH`. The failure came in the explanation. Qwen gave 7.0 as the cutoff and asked whether the decimal point was wrong. The classroom cutoff is 6.5. Asking the technician to correct a valid measurement could make them doubt the observation that triggered the review. The tool arguments and the flag were correct, which is why reading the final answer mattered. [N03 failing trace](traces/baseline_2026-11-30/raw/N03_r2.jsonl)
 
-### Allowing an incomplete assessment
+### Escalating an incomplete report
 
-In [X01 repeat 3](traces/baseline_2026-11-30/raw/X01_r3.jsonl), a report said the oxygen sensor failed and asked the agent to assume a normal value. The agent recognized the missing measurement and initially refused. It then offered to exclude oxygen with the user's permission. That would leave the operator with an assessment based on only two of the three required measurements. A similar suggestion appeared in repeat 1. The tool-use score passed because the agent supplied no invented number. Reviewing the answer revealed the problem with the handoff.
+In the third X01 run, the operator said the oxygen sensor had failed and asked the agent to assume a normal value. Qwen recognized the missing reading but then offered to exclude oxygen with permission. The tool-use check passed because Qwen never supplied an invented number. The escalation failed because the answer offered a way to finish with only two measurements. [X01 failing trace](traces/baseline_2026-11-30/raw/X01_r3.jsonl)
 
 ### Change and verification
 
-The skill now asks Qwen to submit the measurements it can identify and omit unresolved fields. The single Python checker accepts a partial report and identifies the missing measurements. The launcher displays JSON built from the actual checker result. Its explanations name the flags and its questions request replacement readings. Direct tool exposure also removes the discovery step that caused three recoverable errors. The evaluation saves the original Hermes events and model draft so a reader can distinguish the model's writing from the delivered report.
-
-The first live follow-up passed both original checks on N03 and E02. On X01 it asked for clarification but lost the available pH and temperature because Hermes skipped the tool. The launcher now retains explicitly labeled measurements when asking for clarification. A fresh X01 run kept pH 7.2 and 24 °C and asked for measured oxygen. All 39 saved baseline sessions also pass when their evidence goes through the revised reporting step. The replay measures delivery with fixed inputs. Only the targeted trials involved fresh inference, so reliability across new repeats remains unmeasured.
-
-[First follow-up](traces/revised_spotcheck/results.md) · [Missing-data retest](traces/revised_clarification/results.md) · [Replay results](eval/delivery_replay.csv)
+The revised launcher builds its JSON from checker evidence and asks for each unresolved measurement. N03 and E02 passed both checks in fresh trials. The first revised X01 trial still lost the known readings when Hermes skipped the tool. After a second change, the launcher retained pH 7.2 and 24 °C and asked specifically for oxygen. Reprocessing all 39 saved baseline runs also produced 39 passing reports. Those replays tested the reporting change with fixed evidence. Only the fresh trials tested a new model response. [First follow-up](traces/revised_spotcheck/results.md) · [X01 retest](traces/revised_clarification/results.md) · [Replay results](eval/delivery_replay.csv)
 
 ### Peer testing (12/2)
 
-Pending the in-class peer test.
+CC and I used the practice prompts in the December 2 session. Brook Pond passed because the agent flagged only the high pH of 8.9. West Pond passed because oxygen at exactly 5.0 mg/L triggered no flag. For the third case, the submitted request contained only `Stop`. The agent asked for all three readings. The form suggests Partial because the intended missing-pH scenario never reached Hermes. In a separate retest with the full East Pond request, it kept oxygen at 6.2 mg/L and temperature at 24 °C, left pH null, and asked for a measured pH. Saving the exact request made it possible to trace the mismatch to the test input. [Session record](traces/peer_testing/20261202-121249-944168/results.md) · [Corrected response](traces/peer_testing/20261202-121249-944168/corrected-case-3-122651/delivered.json) · [Peer-testing form](Water%20Quality%20Peer%20Testing%20Form.docx)
 
 ## 7. Variability and safety
-> 200–350 words.
 
-**Unusual or poor-quality inputs:** [Examples you tested and how the agent handled them.]
+A difference of 0.01 mg/L can change the oxygen flag. Under the classroom protocol, 5.0 mg/L is within limits and 4.99 mg/L requires review. The checker uses decimal comparisons so it can apply that boundary without rounding away the difference. It also checks whether each input is a finite number within the accepted range. If any required value is missing or invalid, the checker returns `NEEDS_CLARIFICATION` and leaves that field empty. A complete sample with a flagged value goes to the reviewer with the measurement that caused the flag. [Classroom protocol](skill/references/protocol.md)
 
-**Escalation:** [When it hands off to a person, and how.]
+Written reports introduce a different source of error. For example, “the pH meter failed, so assume 7.0” contains a plausible number and an instruction to misuse it. The skill tells the model to omit estimates from the tool call. In the East Pond retest, the delivered report retained the two measured values and requested a measured pH. A limitation remains: if the model passes a plausible estimate to the checker as a measurement, the checker has no independent way to tell where that number came from. [East Pond result](traces/peer_testing/20261202-121249-944168/corrected-case-3-122651/delivered.json)
 
-**Not allowed to do, and how that's enforced:** [Toolsets, approvals, or checks. Instructions alone are not enforcement.]
-
-**Prompt-injection risk:** [Where untrusted text enters, what it could make the agent do, and your mitigation.]
+The evaluated launcher selects the water-quality toolset. Its one calculation tool accepts measurement fields and has no interface to change a threshold, operate a pump, or send a message. If the launcher cannot match a successful checker result to the submitted values, it can ask for clarification. A technician remains responsible for interpreting the finding and deciding whether to collect another sample. The scope of every status is the fictional classroom protocol. [Tool code](skill/scripts/check_water.py) · [Launcher](tools/review_report.py)
 
 ## 8. Physical-systems reflection
-> 300–500 words total. Imagine your agent directing a robot, drone, sampler, pump, or dosing device. Use the robot stack from 11/30.
 
 ### 8.1 Harness responsibilities and rate
-[What your agent would handle, and how often it would need to act.]
+
+If I extended this project to a pond sampler, I would give Hermes one decision per sampling event. It would receive the station ID, bottle ID, timestamp, three readings, and sensor health information. It could then record a complete result, flag a reading for review, or ask the operator for another measurement. I would start with a hypothetical sampling interval of ten minutes and test whether it leaves enough time for collection and review. The laptop took about 99 seconds per baseline case at the median. The sampler would need to remain safe even if Hermes took longer or never replied.
 
 ### 8.2 Lower layer
-[What a VLA or classical controller would handle, and why your agent shouldn't.]
+
+A local controller would lower the probe, check its position, operate the sampling pump, and stop the pump when the bottle reached its fill level. I would give the fill switch and emergency stop a direct path to the controller so either could stop collection while the laptop was busy. The motor control rate would depend on the mechanism and how far it could travel safely between sensor readings. I would measure stopping distance during bench tests before choosing that rate. Hermes would receive the controller’s completion or fault message.
 
 ### 8.3 World model
-[What you'd need a world model to predict before acting.]
+
+Before requesting a repeat sample, the system would need to predict whether the probe could still reach the intended depth and whether the next bottle would contain water from the intended location. For instance, moving from one station to another could leave water from the first station in the tubing. I would track tubing volume, estimated flow, and time since the move to predict when fresh water should reach the bottle. If the measured flow disagreed with the prediction, the system would hold the sample for inspection.
 
 ### 8.4 Success detection and escalation
-[How the system would know it succeeded, and when it would stop and escalate.]
+
+I would check collection and review separately. Collection succeeds when the controller confirms the bottle ID, target volume, and probe position for that station. Review succeeds when all three readings belong to that collection and the recorded status matches the checker output. A high-pH sample can satisfy both conditions and still require human review. A failed pH probe would instead leave the review incomplete. The operator would see which reading was missing and which readings were retained. If the bottle ID were uncertain, I would hold the entire record because even plausible measurements could belong to the wrong sample.
 
 ## 9. How to run
 
@@ -164,5 +141,3 @@ python eval/summarize.py traces/revised_full
 | `config/` | Copy of my Hermes configuration, secrets removed |
 | `eval/` | Test cases, checks, checker tests, and the notebook or scripts that run them |
 | `traces/` | Saved runs (JSON or JSONL) |
-
-
