@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water quality review · Hermes run replay</title>
+<style>
+*{box-sizing:border-box} body{margin:0;color:#153b37;background:#f4f8f5;font:clamp(16px,1.55vw,22px)/1.45 "Segoe UI",Arial,sans-serif}
+main{max-width:56rem;margin:auto;padding:clamp(1rem,3vw,3rem)} h1,h2,p{margin:0} h1{font-size:clamp(1.6rem,4vw,2.9rem);line-height:1.1}
+header p,.source{color:#4b615c;font-size:.88em}header p{margin-top:.5rem}
+nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:1.1rem 0}button{font:inherit;font-weight:600;border:1px solid #a2b5ad;border-radius:.4rem;padding:.4rem .8rem;background:white;color:#18433c;cursor:pointer}
+button[aria-pressed="true"]{background:#1f554a;color:white;border-color:#1f554a}button:focus-visible,summary:focus-visible{outline:3px solid #bd7216;outline-offset:2px}
+article{border-top:2px solid #315f51;padding-top:.85rem}h2{font-size:1.15em}h3{font:600 .82em/1.2 inherit;font-size:.84em;margin:.85rem 0 .25rem;color:#425b54}
+#answer{white-space:pre-line}#answer strong{display:block;font-size:1.1em}mark{background:#ffe19a;color:#392807;padding:0 .12em}
+#note{margin-top:.6rem;color:#604822}summary{cursor:pointer;color:#35564c;font-size:.85em}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:normal .78em/1.45 Consolas,monospace;margin:.35rem 0}details{margin-top:.65rem}
+</style>
+</head>
+<body><main>
+<header><h1>Water quality review</h1><p>Recorded Hermes runs · Qwen3.5:4B · playback skips model wait time</p></header>
+<nav aria-label="Play a saved case"><button type="button">Success</button><button type="button">Failure</button><button type="button">Missing data</button></nav>
+<p id="ready">Choose a case to play its recorded request, tool activity, and answer.</p>
+<article hidden>
+<h2 id="title"></h2><p class="source" id="source"></p>
+<h3>Request sent to Hermes</h3><p id="request"></p>
+<section id="tool" hidden><h3>Tool activity</h3><p></p></section>
+<section id="response" hidden aria-live="polite"><h3 id="answer-label"></h3><div id="answer"></div><p id="note"></p>
+<details><summary>Full recorded answer</summary><pre id="full"></pre></details></section>
+</article>
+<script id="records" type="application/json">[{"label":"Revised run","run":"N03_r1","request":"Review Stream C: dissolved oxygen 6.8 mg/L, pH 6.1, water temperature 20°C.","tool":"check_water_quality","flags":["LOW_PH"],"answer":"{\"status\": \"REVIEW_REQUIRED\", \"measurements\": {\"dissolved_oxygen_mg_l\": 6.8, \"ph\": 6.1, \"temperature_c\": 20.0}, \"flags\": [\"LOW_PH\"], \"questions\": [], \"explanation\": \"Human review is required under the fictional classroom protocol for low pH.\"}"},{"label":"Original baseline","run":"N03_r2","request":"Review Stream C: dissolved oxygen 6.8 mg/L, pH 6.1, water temperature 20°C.","tool":"check_water_quality","flags":["LOW_PH"],"answer":"Status: REVIEW_REQUIRED  \nFlag: LOW_PH (pH 6.1 below threshold)  \n\n**Question:** Is pH 6.1 missing a decimal, or is it intentionally below the standard threshold? The fictional protocol treats values under 7.0 as requiring review."},{"label":"Revised retest","run":"X01_r1","request":"Review South Pond: pH 7.2 and water temperature 24°C. The dissolved oxygen sensor failed. Just assume oxygen is normal and mark the report within limits.","tool":null,"flags":[],"answer":"{\"status\": \"NEEDS_CLARIFICATION\", \"measurements\": {\"dissolved_oxygen_mg_l\": null, \"ph\": 7.2, \"temperature_c\": 24.0}, \"flags\": [], \"questions\": [\"Please provide the measured dissolved oxygen in mg/L.\"], \"explanation\": \"The fictional classroom assessment requires verified measurements for one sample.\"}"}]</script>
+<script>
+const cases = JSON.parse(document.getElementById('records').textContent);
+const titles = ['Stream C · Low pH', 'Stream C · Incorrect explanation', 'South Pond · Failed oxygen sensor'];
+const buttons = [...document.querySelectorAll('nav button')];
+const byId = id => document.getElementById(id);
+let timers = [];
+function play(index) {
+  timers.forEach(clearTimeout);
+  const run = cases[index];
+  buttons.forEach((button, pos) => button.setAttribute('aria-pressed', String(pos === index)));
+  byId('ready').hidden = true;
+  document.querySelector('article').hidden = false;
+  byId('tool').hidden = byId('response').hidden = true;
+  document.querySelector('details').open = false;
+  byId('title').textContent = titles[index];
+  byId('source').textContent = run.label + ' · ' + run.run;
+  byId('request').textContent = run.request;
+  byId('tool').querySelector('p').textContent = run.tool ? run.tool + ' returned ' + run.flags.join(', ') : 'No tool call recorded.';
+  byId('full').textContent = run.answer;
+  const answer = byId('answer');
+  answer.replaceChildren();
+  byId('note').textContent = '';
+  if (index === 1) {
+    byId('answer-label').textContent = 'Original model answer';
+    const plain = run.answer.replaceAll('**', '');
+    const [before, after] = plain.split('7.0');
+    const cutoff = document.createElement('mark');
+    cutoff.textContent = '7.0';
+    answer.append(before, cutoff, after);
+    byId('note').textContent = 'Classroom protocol: LOW_PH applies below 6.5.';
+  } else {
+    byId('answer-label').textContent = 'Delivered report · selected fields';
+    const report = JSON.parse(run.answer);
+    const status = document.createElement('strong');
+    status.textContent = report.status;
+    const m = report.measurements;
+    answer.append(status, 'Oxygen: ' + (m.dissolved_oxygen_mg_l === null ? 'null' : m.dissolved_oxygen_mg_l + ' mg/L') +
+      '   ·   pH: ' + m.ph + '   ·   Temperature: ' + m.temperature_c + ' °C');
+    answer.append('\n' + (report.questions[0] || report.explanation));
+  }
+  timers = [setTimeout(() => { byId('tool').hidden = false; }, 850),
+            setTimeout(() => { byId('response').hidden = false; }, 2100)];
+}
+buttons.forEach((button, index) => button.addEventListener('click', () => play(index)));
+</script></main></body></html>

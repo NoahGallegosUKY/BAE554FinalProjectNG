@@ -42,10 +42,14 @@ def water_activity():
 
 class Preview(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path != "/" or self.headers.get("Host") not in (
+        if self.path not in ("/", "/demo") or self.headers.get("Host") not in (
             f"127.0.0.1:{PORT}", f"localhost:{PORT}"
         ):
             self.send_error(404)
+            return
+        if self.path == "/demo":
+            replay = Path(__file__).resolve().parents[1] / "demo" / "replay.html"
+            self.send_page(replay.read_bytes())
             return
         request, activity = water_activity()
         rows = "".join(f"<li><time>{time}</time> {event}</li>" for time, event in activity)
@@ -59,7 +63,9 @@ p{{overflow-wrap:anywhere}}small{{color:#48635a}}</style>
 <h1>Water quality agent activity</h1><small>Hermes · bae554-water:4b · refreshes every 4 seconds</small>
 <h2>Latest request in the profile log</h2><p>{escape(request) if request else "Waiting for a water-quality session."}</p>
 <h2>Session activity</h2><ul>{rows}</ul></html>"""
-        data = page.encode("utf-8")
+        self.send_page(page.encode("utf-8"))
+
+    def send_page(self, data):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")

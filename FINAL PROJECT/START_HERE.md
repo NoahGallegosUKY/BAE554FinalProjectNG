@@ -2,6 +2,8 @@
 
 This BAE 554 project reviews fictional water reports using Hermes, a local Qwen model in Ollama, and a deterministic Python tool. The dedicated Hermes profile is `water-quality`; the Ollama model name is `bae554-water:4b` (based on `qwen3.5:4b`). The 39-run baseline is complete. The project launcher now returns structured JSON assembled from the checker result.
 
+For the in-class presentation, open the [two-minute Hermes demo script](demo/DEMO.md).
+
 ## Peer testing with a partner
 
 To watch a run in Hermes Desktop, open **Bots → Water Quality**. Use **Ctrl+Shift+L** to open the in-app browser and enter `http://127.0.0.1:18554/`. The local page follows the latest request in the water-quality profile, including requests started from the peer-testing terminal. If the page is unavailable after a restart, choose **Terminal → Run Task → Start Hermes live preview** in VS Code and reload the page. Enter peer-test verdicts in the VS Code terminal. To demonstrate the bot directly in Hermes, enter a fictional sample in the Water Quality chat and expand **Check Water Quality** to inspect its tool call.
