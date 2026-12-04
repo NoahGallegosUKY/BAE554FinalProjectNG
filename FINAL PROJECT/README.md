@@ -1,5 +1,7 @@
 # Water Quality Report Review Agent
 
+[Watch the final demo (2:05)](https://noah-gallegos-ai-portfolio.ncgallegos2304.chatgpt.site/class-projects/water-quality/) · [Open the MP4 from GitHub](https://raw.githubusercontent.com/NoahGallegosUKY/BAE554FinalProjectNG/refs/tags/final/FINAL%20PROJECT/demo/BAE554_Water_Quality_Demo.mp4)
+
 **BAE 554 Final Project · Fall 2026 · Noah Gallegos**
 
 This agent helps a field technician review a fictional pond or stream report and decide which readings need a second look.
